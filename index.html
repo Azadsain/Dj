@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>My Credentials | Aazad Sain</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        :root { --primary: #0071e3; --bg: #f5f5f7; --text: #1d1d1f; --border: #d2d2d7; }
+        * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+        body { margin: 0; font-family: -apple-system, sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+        /* Navbar */
+        .navbar { background: white; padding: 12px 15px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; display: none; }
+        .nav-left { display: flex; align-items: center; gap: 12px; }
+        .menu-btn { font-size: 26px; cursor: pointer; border: none; background: none; padding: 5px; }
+        .lock-nav { color: #ff3b30; font-size: 15px; font-weight: 700; cursor: pointer; border: none; background: none; }
+
+        /* Sidebar */
+        .sidebar { position: fixed; left: -285px; top: 0; width: 280px; height: 100%; background: white; transition: transform 0.3s ease; z-index: 200; will-change: transform; }
+        .sidebar.active { transform: translateX(285px); }
+        .sidebar-header { padding: 30px 20px; background: #f2f2f7; text-align: center; border-bottom: 1px solid var(--border); }
+        .user-logo { width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 2px solid var(--primary); object-fit: cover; background: #fff; }
+        .user-name { font-weight: 700; font-size: 18px; margin: 0; }
+        .side-link { padding: 16px 20px; display: flex; align-items: center; gap: 12px; color: var(--text); border-bottom: 1px solid #f2f2f7; cursor: pointer; }
+
+        /* Content Areas */
+        .content { padding: 15px; max-width: 900px; margin: auto; display: none; }
+        .screen { display: none; }
+        .active-screen { display: block; }
+
+        /* Table & Cards */
+        .card { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+        .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; min-width: 450px; }
+        th { background: #f9f9fb; padding: 12px; text-align: left; font-size: 11px; color: #86868b; text-transform: uppercase; }
+        td { padding: 14px 12px; border-bottom: 1px solid #f2f2f2; font-size: 14px; }
+
+        /* Auth Screen (Pehle Sirf Ye Dikhegi) */
+        #auth-wrap { display: flex; height: 100vh; align-items: center; justify-content: center; padding: 20px; }
+        
+        input { width: 100%; padding: 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 16px; background: #fafafa; margin-bottom: 12px; }
+        .btn-save { width: 100%; padding: 16px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 16px; cursor: pointer; }
+
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: none; z-index: 150; }
+        .overlay.active { display: block; }
+        .fab { position: fixed; bottom: 25px; right: 20px; width: 60px; height: 60px; border-radius: 50%; background: var(--primary); color: white; border: none; font-size: 30px; box-shadow: 0 5px 15px rgba(0,113,227,0.4); z-index: 90; display: none; align-items: center; justify-content: center; }
+        .btn-action { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: #f2f2f7; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+
+<!-- Sidebar (Initially Hidden) -->
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <img src="logo.png" alt="Logo" class="user-logo" onerror="this.src='https://via.placeholder.com/80?text=AS'">
+        <p class="user-name">Aazad Sain</p>
+    </div>
+    <div class="side-link" onclick="openScreen('home')">🏠 Dashboard</div>
+    <div class="side-link" onclick="openScreen('add')">➕ Add New</div>
+    <div class="side-link" onclick="openScreen('settings')">⚙️ Change PIN</div>
+    <div class="side-link" onclick="exportData()">📤 Export Backup</div>
+    <div class="side-link" onclick="document.getElementById('fileInput').click()">📥 Import Backup</div>
+    <input type="file" id="fileInput" style="display:none" onchange="importData(event)">
+    <div class="side-link" style="color: #ff3b30;" onclick="location.reload()">🔒 Logout</div>
+</div>
+
+<!-- Navbar (Initially Hidden) -->
+<div class="navbar" id="main-nav">
+    <div class="nav-left">
+        <button class="menu-btn" onclick="toggleMenu()">☰</button>
+        <span style="font-weight: 700; font-size: 18px;">My Vault</span>
+    </div>
+    <button class="lock-nav" onclick="location.reload()">LOCK</button>
+</div>
+
+<!-- 1. AUTH SCREEN (ONLY THIS LOADS FIRST) -->
+<div id="auth-wrap">
+    <div class="card" style="width: 100%; max-width: 350px; padding: 30px; text-align: center;">
+        <h2 style="margin-top:0">Vault Locked</h2>
+        <p style="font-size: 13px; color: #86868b; margin-bottom: 20px;">Enter PIN to see your credentials</p>
+        <input type="password" id="pin-in" inputmode="numeric" placeholder="Enter Master PIN">
+        <button class="btn-save" onclick="unlock()">UNLOCK</button>
+    </div>
+</div>
+
+<!-- 2. MAIN CONTENT (HIDDEN UNTIL UNLOCK) -->
+<div class="content" id="main-content">
+    <div id="home-screen" class="screen">
+        <div class="card"><div class="table-wrap"><table>
+            <thead><tr><th>Service</th><th>Account</th><th>Pass</th><th>Actions</th></tr></thead>
+            <tbody id="main-table"></tbody>
+        </table></div></div>
+    </div>
+
+    <div id="add-screen" class="screen">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px">
+            <h2 style="margin:0">New Credential</h2>
+            <button onclick="openScreen('home')" style="border:none; background:none; font-size:24px">✕</button>
+        </div>
+        <div class="card" style="padding: 20px;">
+            <input type="text" id="site" placeholder="Service (e.g. Gmail)">
+            <input type="text" id="username" placeholder="Username">
+            <input type="text" id="email" placeholder="Email">
+            <input type="text" id="pass" placeholder="Password">
+            <button class="btn-save" onclick="saveData()">SAVE SECURELY</button>
+        </div>
+    </div>
+
+    <div id="settings-screen" class="screen">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px">
+            <h2 style="margin:0">Security</h2>
+            <button onclick="openScreen('home')" style="border:none; background:none; font-size:24px">✕</button>
+        </div>
+        <div class="card" style="padding: 20px;">
+            <input type="password" id="old-pin" placeholder="Old PIN">
+            <input type="password" id="new-pin" placeholder="New PIN">
+            <button class="btn-save" style="background:#34c759" onclick="changePin()">UPDATE MASTER PIN</button>
+        </div>
+    </div>
+</div>
+
+<button class="fab" id="main-fab" onclick="openScreen('add')">+</button>
+
+<script>
+    let sessionKey = null;
+
+    // Initialize Default Auth
+    if(!localStorage.getItem('v_auth')) {
+        localStorage.setItem('v_auth', CryptoJS.AES.encrypt("VALID", "1234").toString());
+    }
+
+    function unlock() {
+        const pin = document.getElementById('pin-in').value;
+        try {
+            const dec = CryptoJS.AES.decrypt(localStorage.getItem('v_auth'), pin).toString(CryptoJS.enc.Utf8);
+            if(dec === "VALID") {
+                sessionKey = pin;
+                // Show Main UI
+                document.getElementById('auth-wrap').style.display = 'none';
+                document.getElementById('main-nav').style.display = 'flex';
+                document.getElementById('main-content').style.display = 'block';
+                openScreen('home');
+                render();
+            } else { alert("Incorrect PIN!"); }
+        } catch(e) { alert("Access Denied!"); }
+    }
+
+    function toggleMenu() {
+        document.getElementById('sidebar').classList.toggle('active');
+        document.getElementById('overlay').classList.toggle('active');
+    }
+
+    function openScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
+        document.getElementById(id + '-screen').classList.add('active-screen');
+        document.getElementById('main-fab').style.display = (id === 'home') ? 'flex' : 'none';
+        if(document.getElementById('sidebar').classList.contains('active')) toggleMenu();
+        window.scrollTo(0,0);
+    }
+
+    function render() {
+        const body = document.getElementById('main-table');
+        const db = JSON.parse(localStorage.getItem('v_db') || '[]');
+        body.innerHTML = db.length ? '' : '<tr><td colspan="4" style="text-align:center; padding:40px; color:gray;">No data saved.</td></tr>';
+        db.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td><strong>${item.s}</strong></td><td><small>${item.u||item.e||'-'}</small></td>
+                <td><span id="p-${item.id}">••••</span></td>
+                <td><button class="btn-action" id="b-${item.id}" onclick="togglePass(${item.id},'${item.p}')">Show</button>
+                <button class="btn-action" style="color:red; margin-left:5px" onclick="deleteEntry(${item.id})">🗑️</button></td>`;
+            body.appendChild(tr);
+        });
+    }
+
+    function togglePass(id, encP) {
+        const s = document.getElementById('p-' + id); const b = document.getElementById('b-' + id);
+        if(b.innerText === "Show") { s.innerText = CryptoJS.AES.decrypt(encP, sessionKey).toString(CryptoJS.enc.Utf8); b.innerText = "Hide"; }
+        else { s.innerText = "••••"; b.innerText = "Show"; }
+    }
+
+    function saveData() {
+        const s = document.getElementById('site').value;
+        const p = document.getElementById('pass').value;
+        if(!s || !p) return alert("Service & Password required!");
+        let db = JSON.parse(localStorage.getItem('v_db') || '[]');
+        db.push({ id: Date.now(), s, u: document.getElementById('username').value, e: document.getElementById('email').value, p: CryptoJS.AES.encrypt(p, sessionKey).toString() });
+        localStorage.setItem('v_db', JSON.stringify(db));
+        ['site','username','email','pass'].forEach(i => document.getElementById(i).value='');
+        openScreen('home'); render();
+    }
+
+    function deleteEntry(id) {
+        if(confirm("Delete this entry?")) {
+            let db = JSON.parse(localStorage.getItem('v_db') || '[]');
+            localStorage.setItem('v_db', JSON.stringify(db.filter(i => i.id !== id)));
+            render();
+        }
+    }
+
+    function changePin() {
+        const oldP = document.getElementById('old-pin').value;
+        const newP = document.getElementById('new-pin').value;
+        if(oldP !== sessionKey) return alert("Wrong Old PIN!");
+        if(newP.length < 4) return alert("PIN must be 4+ digits!");
+        let db = JSON.parse(localStorage.getItem('v_db') || '[]');
+        db = db.map(item => {
+            const plain = CryptoJS.AES.decrypt(item.p, sessionKey).toString(CryptoJS.enc.Utf8);
+            item.p = CryptoJS.AES.encrypt(plain, newP).toString();
+            return item;
+        });
+        localStorage.setItem('v_db', JSON.stringify(db));
+        localStorage.setItem('v_auth', CryptoJS.AES.encrypt("VALID", newP).toString());
+        alert("Success! Re-login required.");
+        location.reload();
+    }
+
+    function exportData() {
+        const blob = new Blob([localStorage.getItem('v_db')], {type: 'application/json'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vault_backup.json'; a.click();
+    }
+
+    function importData(event) {
+        const reader = new FileReader();
+        reader.onload = (e) => { localStorage.setItem('v_db', e.target.result); render(); alert("Import Done!"); };
+        reader.readAsText(event.target.files[0]);
+    }
+</script>
+</body>
+</html>
